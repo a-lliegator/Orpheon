@@ -65,12 +65,16 @@ object LocalPlayer {
         publish()
     }
 
+    /** The first song after the current one that plays from a file (a download, a song of the phone), or null. */
+    private fun fileAhead(p: ExoPlayer): Int? =
+        (p.currentMediaItemIndex + 1 until tracks.size).firstOrNull { tracks[it].uri.scheme != com.music.spotui.extensions.ExtensionAudio.SCHEME && !tracks[it].isRadio }
+
     /** The wait is over: still offline, another look later; else the extensions are asked again, from where the song was. */
     private fun retryAfterWait(p: ExoPlayer) {
         val item = p.currentMediaItem?.localConfiguration?.uri
         if (exo !== p || !active.value || !p.playWhenReady || CastPlayback.active || item == null || p.playbackState != Player.STATE_IDLE) return endWait()
         if (!com.music.spotui.data.offline.OfflineStore.isOnline(Graph.app)) {
-            netWait.next(online = false, StreamErrors.Step.STOP, p.currentPosition)?.let { return waitFor(it) }
+            netWait.next(online = false, StreamErrors.Step.STOP, p.currentPosition, fileAhead(p) != null)?.let { return waitFor(it) }
         }
         log("${current()?.title}: tried again after a wait, from ${p.currentPosition} ms")
         com.music.spotui.extensions.Extensions.askAgain(item.lastPathSegment.orEmpty())
@@ -319,9 +323,16 @@ object LocalPlayer {
             // No network at all: the song is waited for, the ones after it are not tried and lost one by one.
             val online = com.music.spotui.data.offline.OfflineStore.isOnline(Graph.app)
             if (p.playWhenReady && !online) {
-                netWait.next(online = false, StreamErrors.Step.STOP, p.currentPosition)?.let {
+                val file = fileAhead(p)
+                // The data saver keeps streams off for as long as it is on: nothing to wait for.
+                if (!com.music.spotui.data.DataSaver.active) netWait.next(online = false, StreamErrors.Step.STOP, p.currentPosition, file != null)?.let {
                     log("${t.title}: no network, waited for at ${p.currentPosition} ms")
                     return waitFor(it)
+                }
+                if (file != null) {
+                    log("${t.title}: no network, the queue goes on with a song that has its file")
+                    p.seekTo(file, 0L); p.prepare(); p.play()
+                    return
                 }
             }
             // No extension had it (the data source already asked twice): Spotify, no new ask.

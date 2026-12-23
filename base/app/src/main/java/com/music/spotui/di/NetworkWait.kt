@@ -15,13 +15,14 @@ class NetworkWait(private val clock: () -> Long) {
 
     /**
      * How long to wait before the song is tried again (ms), or null: [step] applies as it is.
-     * [online]: the phone has a network; [positionMs]: where in the song it failed.
+     * [online]: the phone has a network; [positionMs]: where in the song it failed. [fileAhead]: a song
+     * further on plays from its file, so a long wait for the network is not worth its silence.
      */
-    fun next(online: Boolean, step: StreamErrors.Step, positionMs: Long): Long? {
+    fun next(online: Boolean, step: StreamErrors.Step, positionMs: Long, fileAhead: Boolean = false): Long? {
         if (!online) {
             val now = clock()
             if (offlineSince == NONE) offlineSince = now
-            return if (now - offlineSince < OFFLINE_MAX_MS) OFFLINE_LOOK_MS else null
+            return if (now - offlineSince < if (fileAhead) OFFLINE_FILE_AHEAD_MS else OFFLINE_MAX_MS) OFFLINE_LOOK_MS else null
         }
         offlineSince = NONE
         return when {
@@ -40,6 +41,8 @@ class NetworkWait(private val clock: () -> Long) {
         /** While offline, the network is looked at this often, for [OFFLINE_MAX_MS] at most. */
         const val OFFLINE_LOOK_MS = 3_000L
         const val OFFLINE_MAX_MS = 15 * 60_000L
+        /** Long enough for a tunnel, when a downloaded song can play next. */
+        const val OFFLINE_FILE_AHEAD_MS = 30_000L
         /** A failure from here on is in the middle of a song that played. */
         const val MID_SONG_MS = 5_000L
         const val MID_SONG_TRIES = 2

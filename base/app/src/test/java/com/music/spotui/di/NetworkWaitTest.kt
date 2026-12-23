@@ -22,6 +22,12 @@ class NetworkWaitTest {
         assertNull(wait.next(false, Step.STOP, 0))
     }
 
+    @Test fun `offline with a downloaded song ahead, the wait is short`() {
+        assertNotNull(wait.next(false, Step.STOP, 0, fileAhead = true))
+        now = NetworkWait.OFFLINE_FILE_AHEAD_MS
+        assertNull(wait.next(false, Step.STOP, 0, fileAhead = true))
+    }
+
     @Test fun `online, a song that never started is skipped as before`() {
         assertNull(wait.next(true, Step.SKIP, 0))
     }
