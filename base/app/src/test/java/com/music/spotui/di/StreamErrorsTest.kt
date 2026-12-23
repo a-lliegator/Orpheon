@@ -33,6 +33,13 @@ class StreamErrorsTest {
         assertEquals(Step.SKIP, e.failed("c", true))
     }
 
+    @Test fun `a song waited for does not count as skipped`() {
+        val e = StreamErrors()
+        e.failed("a", true)
+        repeat(5) { assertEquals(Step.SKIP, e.failed("a", true)); e.notSkipped() }
+        assertEquals(Step.SKIP, e.failed("a", true))
+    }
+
     @Test fun `the last song of the queue stops`() {
         val e = StreamErrors()
         e.failed("a", false)

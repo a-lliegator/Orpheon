@@ -963,6 +963,12 @@ object Extensions {
     /** No extension had [trackId] under a minute ago, when it was to start: it is not asked again. */
     fun missedLately(trackId: String): Boolean = misses.skips(trackId, ahead = false)
 
+    /**
+     * [trackId] is tried again after a wait for the network: a miss of a minute ago, and sources set
+     * aside for network errors only, do not hold it (a server that asked to wait is still left alone).
+     */
+    fun askAgain(trackId: String) { misses.forget(trackId); cooldown.networkBack() }
+
     private val isrcs = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** [track] with its ISRC from Spotify's catalogue when it lacks one (kept; at most 3 s to ask). */

@@ -117,6 +117,13 @@ class SourceCooldown(private val clock: () -> Long = System::currentTimeMillis) 
 
     fun forget(id: String) { entries.remove(id); networkInARow.remove(id) }
 
+    /** The network is back: the sources set aside for network errors may be asked, the others still wait. */
+    fun networkBack() {
+        networkInARow.clear()
+        val key = Outcome.Network().key
+        entries.values.removeIf { it.reason == key }
+    }
+
     companion object {
         const val MIN_MS = 30_000L
         const val MAX_MS = 15 * 60_000L

@@ -3109,7 +3109,8 @@ object SongPlayer {
             playing = isPlaying; positionMs = pos; positionAt = SystemClock.elapsedRealtime(); durationMs = dur
             // Played on here (another device's resume through the Connect mirror): Spotify no longer waits for a play.
             if (isPlaying) spotifyDue = null
-            bufferingState.value = false
+            // A song waiting for the network shows as loading: the service keeps the foreground meanwhile.
+            bufferingState.value = LocalPlayer.waitingForNetwork
             // A song an extension streams keeps its Spotify uri: its lyrics, Canvas and artists load as for Spotify.
             val uri = if (trackId.isNotBlank()) SPOTIFY_TRACK_PREFIX + trackId else "local:${t.id}"
             val songChanged = _nowPlaying.value.uri != uri
@@ -3134,7 +3135,10 @@ object SongPlayer {
             trackListen("local:${t.id}", song, source, isPlaying)
             // An extension's stream or a download (it has a Spotify id): kept to come back to at launch.
             if (likeUri != null) {
-                val rest = LocalPlayer.upcoming().map { localSong(it.second) }.filter { it.spotifyTrackId.isNotBlank() }
+                // Repeat all: the songs before it come back after the last one. Saved without them, a list
+                // left near its end came back after a relaunch as its last song alone, repeated for good.
+                val after = LocalPlayer.upcoming().map { it.second } + if (_repeatMode.value == LocalRepeat.ALL) LocalPlayer.earlier() else emptyList()
+                val rest = after.map { localSong(it) }.filter { it.spotifyTrackId.isNotBlank() }
                 saveLastTrack(song.copy(coverUri = cover), likeUri, liked, LocalPlayer.contextUri, LocalPlayer.contextName,
                     com.music.spotui.data.preferences.LastSession.SOURCE_LOCAL, listOf(song) + rest)
             }
