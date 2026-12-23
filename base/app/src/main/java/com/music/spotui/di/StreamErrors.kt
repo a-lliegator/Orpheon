@@ -21,6 +21,9 @@ class StreamErrors(private val maxSkips: Int = MAX_SKIPS) {
         else -> Step.STOP
     }
 
+    /** The song [failed] said to skip is tried again after a wait instead: it does not count as skipped. */
+    fun notSkipped() { if (skips > 0) skips-- }
+
     /** A song played: the failures before it are forgotten. */
     fun played() { skips = 0; retried.clear() }
 

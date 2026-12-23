@@ -285,6 +285,25 @@ class ProviderChain(
     override suspend fun isrc(trackUri: Uri): String? = provider(trackUri).let { (p, id) -> guarded(p) { p.track(id).isrc } }
     override suspend fun discography(uri: Uri, offset: Int, limit: Int): Page<Album> = provider(uri).let { (p, id) -> guarded(p) { p.discography(id, offset, limit) } }
     override suspend fun relatedArtists(uri: Uri): List<Artist> = provider(uri).let { (p, id) -> guarded(p) { p.related(id) } }
+
+    /**
+     * Songs to go on with after the track [uri]: its own provider's, else the next one's in the order that has some,
+     * else what is popular of its artist. Empty when nobody knows; a provider failing only passes the turn.
+     */
+    suspend fun similarTracks(uri: Uri, limit: Int = 25): List<Track> {
+        val (own, id) = provider(uri)
+        val seed = guarded(own) { own.track(id) }
+        for (p in listOf(own) + available().filter { it !== own }) {
+            val found = attempt { withTimeoutOrNull(timeoutMs * 2) { guarded(p) { p.similar(seed, limit) } } }.orEmpty()
+            if (found.isNotEmpty()) return found.take(limit).map { it.track }
+        }
+        val artist = seed.track.artists.firstOrNull()?.uri ?: return emptyList()
+        return attempt { artistTopTracks(artist) }.orEmpty().filter { it.uri != uri }.take(limit)
+    }
+
+    private suspend fun <T> attempt(call: suspend () -> T?): T? =
+        try { call() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+
     override suspend fun appearsOn(uri: Uri): List<Album> = emptyList()
     override suspend fun similarAlbums(trackUri: Uri, limit: Int): List<Album> = emptyList()
 }

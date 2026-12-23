@@ -68,6 +68,15 @@ class SourceCooldownTest {
         assertNull(c.reason("d"))
     }
 
+    @Test fun theNetworkBackFreesOnlyNetworkCooldowns() {
+        repeat(SourceCooldown.NETWORK_IN_A_ROW) { c.note("net", Outcome.Network()) }
+        c.note("limited", Outcome.RateLimited(90_000))
+        assertTrue(c.reason("net") != null)
+        c.networkBack()
+        assertNull(c.reason("net"))
+        assertTrue(c.reason("limited") != null)
+    }
+
     @Test fun aServerDownIsBounded() {
         assertEquals(SourceCooldown.MAX_MS, c.note("a", Outcome.ServerDown(now + 7 * 24 * 3600_000L)))
         assertEquals(SourceCooldown.MIN_MS, c.note("b", Outcome.ServerDown(now - 1)))
