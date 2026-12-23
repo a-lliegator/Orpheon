@@ -607,6 +607,10 @@ class Api constructor(
     suspend fun getRecommendations(seedTrackIds: List<String>): List<SongsModel> {
         val seed = seedTrackIds.lastOrNull { it.isNotBlank() } ?: return emptyList()
         if (!ready()) return emptyList()
+        // A catalog's song: the catalogs say what goes on after it (there is no account's radio behind the app).
+        com.music.spotui.data.catalog.CatalogRuntime.uriOfKey(seed)?.let { uri ->
+            return com.music.spotui.data.catalog.CatalogRuntime.chain().similarTracks(uri).map(::songOf).filter { it.spotifyTrackId != seed }
+        }
         val radio = runCatching { api.extras.radio("spotify:track:$seed") }.getOrNull() ?: return emptyList()
         return runCatching { api.playlists.tracks(radio, 0, 50).items.map(::songOf).filter { it.spotifyTrackId != seed } }.getOrDefault(emptyList())
     }

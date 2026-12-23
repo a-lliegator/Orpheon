@@ -1974,7 +1974,7 @@ object LocalPlayer {
                 repeatAll = repeat == LocalRepeat.ALL, autoplay = com.music.spotui.data.preferences.AutoplayPref.on)) return
         forgetRadio(); radioOf = id
         radio = prefetch.launch {
-            val songs = runCatching { Graph.api.getRecommendations(listOf(id)) }.getOrDefault(emptyList())
+            val songs = runCatching { Graph.api.getRecommendations(listOf(id)) }.onFailure { log("song radio not found: ${it.message}") }.getOrDefault(emptyList())
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { radioCame(p, id, songs) }
         }
     }
@@ -2008,9 +2008,20 @@ object LocalPlayer {
     private fun atEnd(p: ExoPlayer): Boolean {
         continueIfLast(p)
         if (radioOf == null || radioOf != spotifyId(current())) return false
+        // None when it was asked as the song started (a dead zone, maybe): asked once more, now it is needed.
+        if (radioEmpty && radioAgainOf != radioOf) {
+            val id = radioOf
+            forgetRadio(); radioAgainOf = id
+            continueIfLast(p)
+            moveOnWhenReady = true
+            return true
+        }
         if (radioEmpty) spotifyContinues() else moveOnWhenReady = true
         return true
     }
+
+    /** The last song whose song radio was asked a second time (see [atEnd]). */
+    private var radioAgainOf: String? = null
 
     private fun spotifyContinues() {
         moveOnWhenReady = false

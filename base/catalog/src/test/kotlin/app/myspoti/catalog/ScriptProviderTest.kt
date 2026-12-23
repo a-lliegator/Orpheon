@@ -49,6 +49,20 @@ class ScriptProviderTest {
         assertEquals(listOf("Song", "Other"), d.albumTracks("9").items.map { it.track.name })
     }
 
+    @Test fun aScriptsRelatedSongsGoOnAfterASong() = runBlocking {
+        val p = provider(Web(emptyMap()), """
+            function getTrack(id) { return {id: id, name: "Seed"}; }
+            function getRelatedTracks(seeds, o) { return [{id: seeds[0].id, name: "same"}, {id: "2", name: seeds[0].provider_id + o.limit}]; }
+            registerExtension({initialize: function() { return true; }, getTrack: getTrack, getRelatedTracks: getRelatedTracks});""")
+        assertEquals(listOf("test5"), p.similar(p.track("1"), 5).map { it.track.name })
+        assertEquals("Seed", p.track("1").track.name)
+    }
+
+    @Test fun aScriptWithoutRelatedSongsGivesNone() = runBlocking {
+        val p = provider(Web(emptyMap()), script("function getTrack(id) { return {id: id, name: \"Seed\"}; } function customSearch() { return []; }"))
+        assertEquals(0, p.similar(p.track("1"), 5).size)
+    }
+
     @Test fun nothingOfDownloadingIsLeftInTheScripts() {
         val forbidden = Regex("zarz|cobalt|yt1d|poToken|googlevideo|lowfish|signedFetch|gw-light|youtubei/v1/player|file\\.download|\\bdownload\\(", RegexOption.IGNORE_CASE)
         for (s in listOf("deezer", "tidal", "ytmusic")) {

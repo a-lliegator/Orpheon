@@ -32,6 +32,9 @@ interface MetadataProvider {
     suspend fun topTracks(id: String): List<Hit>
     suspend fun discography(id: String, offset: Int = 0, limit: Int = 50): Page<Album>
     suspend fun related(id: String): List<Artist>
+
+    /** Songs that go on well after [seed] (of any provider), without it; empty when this one cannot tell. */
+    suspend fun similar(seed: Hit, limit: Int = 25): List<Hit> = emptyList()
 }
 
 /** A uri cut into its three parts. */

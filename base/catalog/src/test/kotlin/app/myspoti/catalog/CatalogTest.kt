@@ -50,6 +50,31 @@ class CatalogTest {
         override suspend fun related(id: String) = emptyList<Artist>()
     }
 
+    // ── What goes on after a song ──
+
+    private class Similar(id: String, hits: List<Hit>, val next: List<Hit>, val fails: Boolean = false, top: List<Hit> = emptyList(), artists: List<Artist> = emptyList()) :
+        FakeProvider(id, hits = hits, top = top, artists = artists) {
+        override suspend fun similar(seed: Hit, limit: Int): List<Hit> = if (fails) throw ProviderDown(id, "down") else next
+    }
+
+    @Test fun theSongsAfterComeFromItsOwnProviderFirst() = runBlocking {
+        val seed = Hit(track("a:track:1", "Song", "Band"))
+        val c = ProviderChain(listOf(Similar("b", emptyList(), listOf(Hit(track("b:track:9", "Theirs", "Other")))), Similar("a", listOf(seed), listOf(Hit(track("a:track:2", "Ours", "Other"))))))
+        assertEquals(listOf("a:track:2"), c.similarTracks("a:track:1").map { it.uri })
+    }
+
+    @Test fun aProviderFailingPassesTheTurn() = runBlocking {
+        val seed = Hit(track("a:track:1", "Song", "Band"))
+        val c = ProviderChain(listOf(Similar("a", listOf(seed), emptyList(), fails = true), Similar("b", emptyList(), listOf(Hit(track("b:track:9", "Theirs", "Other"))))))
+        assertEquals(listOf("b:track:9"), c.similarTracks("a:track:1").map { it.uri })
+    }
+
+    @Test fun withNoSimilarSongTheArtistsPopularOnesGoOn() = runBlocking {
+        val seed = Hit(Track("a:track:1", "Song", 200_000, listOf(ArtistRef("a:artist:7", "Band")), null))
+        val c = ProviderChain(listOf(Similar("a", listOf(seed), emptyList(), top = listOf(seed, Hit(track("a:track:3", "Hit", "Band"))))))
+        assertEquals(listOf("a:track:3"), c.similarTracks("a:track:1").map { it.uri })
+    }
+
     // ── Matching ──
 
     @Test fun whatNeverTellsARecordingApartIsLeftOut() {

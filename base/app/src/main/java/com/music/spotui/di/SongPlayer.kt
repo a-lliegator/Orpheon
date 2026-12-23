@@ -1405,6 +1405,8 @@ object SongPlayer {
      */
     fun continueOnSpotify(t: com.music.spotui.data.local.LocalTrack, trackId: String) {
         if (trackId.isBlank() || com.music.spotui.data.DataSaver.active) return
+        // Nothing plays from the account: the queue just ends, with no "no source" message for a song that did play.
+        if (!accountPlays) { app.myspoti.host.android.Logbook.log("local: queue ended, no song to go on with"); return }
         app.myspoti.host.android.Logbook.log("local: queue ended, Spotify continues")
         spotifyFallbackId = trackId
         val end = (t.durationMs.takeIf { it > 0 } ?: LocalPlayer.duration()) - END_LEAD_MS

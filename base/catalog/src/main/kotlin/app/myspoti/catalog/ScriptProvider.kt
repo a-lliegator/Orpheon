@@ -25,11 +25,13 @@ data class ScriptSpec(
     val tracks: String,
     val albums: String,
     val artists: String,
+    /** What the script calls itself in the songs it is given (`provider_id`). */
+    val ownName: String = id,
 ) {
     companion object {
         val DEEZER = ScriptSpec("deezer", setOf("api.deezer.com", "www.deezer.com", "link.deezer.com"), "track", "album", "artist")
-        val TIDAL = ScriptSpec("tidal", setOf("tidal.com", "resources.tidal.com"), "track", "album", "artist")
-        val YOUTUBE_MUSIC = ScriptSpec("ytmusic", setOf("music.youtube.com", "www.youtube.com", "i.ytimg.com"), "tracks", "albums", "artists")
+        val TIDAL = ScriptSpec("tidal", setOf("tidal.com", "resources.tidal.com"), "track", "album", "artist", "tidal-web")
+        val YOUTUBE_MUSIC = ScriptSpec("ytmusic", setOf("music.youtube.com", "www.youtube.com", "i.ytimg.com"), "tracks", "albums", "artists", "ytmusic-spotiflac")
     }
 }
 
@@ -194,6 +196,28 @@ class ScriptProvider(
 
     /** None of the scripts knows related artists: MusicBrainz answers for them further down the chain. */
     override suspend fun related(id: String): List<Artist> = emptyList()
+
+    /**
+     * The script's own related songs (`getRelatedTracks`). A script without them, or one that fails here, is not set
+     * aside for it: what else it answers is still good.
+     */
+    override suspend fun similar(seed: Hit, limit: Int): List<Hit> {
+        val u = ItemUri.parse(seed.track.uri)
+        val asked = JsonObject(buildMap {
+            put("name", JsonPrimitive(seed.track.name))
+            put("artists", JsonPrimitive(seed.track.artists.joinToString(", ") { it.name }))
+            put("duration_ms", JsonPrimitive(seed.track.durationMs))
+            seed.isrc?.let { put("isrc", JsonPrimitive(it)) }
+            // Its own song, by the name the script knows itself by: no search for it.
+            if (u.provider == id) { put("provider_id", JsonPrimitive(spec.ownName)); put("id", JsonPrimitive(u.id)) }
+        })
+        val options = JsonObject(mapOf("limit" to JsonPrimitive(limit)))
+        val out = scope.async {
+            val r = if (setAside == null) primary else bundled!!
+            try { r.run("getRelatedTracks", arrayOf(JsonArray(listOf(asked)), options)) } catch (_: ScriptFailed) { null }
+        }.await()
+        return (out as? JsonArray).objects().mapNotNull(::hit).filter { it.track.uri != seed.track.uri }
+    }
 
     /** A script's ids may already carry its name. */
     private fun plainId(raw: String) = raw.removePrefix("$id:")
